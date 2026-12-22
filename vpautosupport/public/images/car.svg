@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="road" viewBox="0 0 352 132" fill="none" aria-hidden="true">
+    <path d="M130 132 209 0h106l-79 132z" fill="#ffffff" opacity=".04"/>
+    <path d="m250 132 79-132h23v132" fill="#ffffff" opacity=".055"/>
+    <path d="m282 132 79-132h27l-79 132zM317 132l56-94v94z" fill="var(--brand)"/>
+    <g stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m6 94 79-1m49 0h98m50 0h34" opacity=".38"/>
+      <path d="m34 68 45-2m-56 12h34m258-22h-19" opacity=".48"/>
+      <path d="M89 87 70 85Q64 82 66 73l5-12-3-5 50-7c23-12 37-18 77-15 17 1 31 8 52 21 19 2 42 5 54 14l5 13-7 4h-18m-49 0-98 1" stroke-width="2.4"/>
+      <path d="M128 54q24-17 63-14 17 0 44 15l-104 1m43-16-5 16m35 8h-8m-39 0h-7m-12 16q56-1 90-7m56-10 12 7-16-2m-192 3q26-26 46 8m99-3q21-29 46-3" stroke-width="1.45" opacity=".72"/>
+      <g stroke-width="2.2"><circle cx="111" cy="78" r="16"/><circle cx="256" cy="78" r="16"/></g>
+      <g stroke="var(--brand)" stroke-width="2.7"><circle cx="111" cy="78" r="7"/><circle cx="256" cy="78" r="7"/><path d="m74 61 19 1-7 4H73m69 20h82m-20-32 31 1"/></g>
+    </g>
+   </svg>

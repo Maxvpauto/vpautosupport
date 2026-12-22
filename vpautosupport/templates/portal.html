@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support IT | VPauto</title>
+<link rel="icon" href="@@ROOT@@/images/vpauto.png">
+<link rel="stylesheet" href="@@ROOT@@/css/portal.css?v=1.0.0">
+<link rel="stylesheet" href="@@ROOT@@/css/requests.css?v=1.0.0">
+</head>
+<body data-config="@@CONFIG@@">
+<a class="skip" href="#content">Aller au contenu</a>
+<header><div class="wrap head">
+ <div class="brand"><div class="logocrop"><img src="@@ROOT@@/images/vpauto.png" alt="VPauto"></div><span>Support IT</span></div>
+ <nav aria-label="Navigation du portail">
+  <button id="new" data-page="new" aria-current="page"><i data-i="plus"></i>Nouvelle demande</button>
+  <button id="mine" data-page="mine"><i data-i="ticket"></i>Mes tickets <span class="counter" id="count"></span></button>
+ </nav>
+ <div class="end"><button id="guideBtn" title="Aide à la saisie" aria-label="Aide à la saisie"><i data-i="help"></i></button><a id="native" class="native" title="Accéder à GLPI">GLPI <i data-i="arrow"></i></a><span id="avatar" class="avatar" aria-hidden="true"></span></div>
+</div></header>
+<main id="content" tabindex="-1">
+<section id="creation">
+ <div id="hero"><div class="wrap intro">
+   <div class="welcome"><h1>Bonjour<span id="firstName"></span><span>.</span></h1><p>Comment pouvons-nous vous aider aujourd’hui ?</p></div>
+   <div class="track" aria-hidden="true"><div class="sweep"></div><div class="gridflag"></div><div class="sun"></div><img alt="" src="@@ROOT@@/images/car.svg"></div>
+ </div></div>
+ <div class="wrap columns">
+  <form method="post" class="card compose" id="request" novalidate autocomplete="off">
+   <div class="row heading"><h2>Nouvelle demande</h2></div>
+   <fieldset id="categoryGroup">
+    <legend class="sr">Quel est le sujet de votre demande ?</legend>
+    <div id="picked" hidden></div>
+    <div id="picker">
+     <div class="pickerTop"><h3>Quel outil est concerné ?</h3><label class="search appSearch"><i data-i="search"></i><input id="findApp" type="search" aria-label="Rechercher un logiciel ou un équipement" placeholder="Rechercher un outil…" maxlength="80"></label></div>
+     <div id="tiles"></div>
+     <p id="noApp" hidden role="status">Aucune correspondance. Vous pouvez choisir « Je ne sais pas ».</p>
+    </div>
+   </fieldset>
+   <div id="extra" hidden>
+    <div id="selection"><label for="specific" id="specLabel">Précision</label><div class="control"><select id="specific" disabled></select><i data-i="down"></i></div></div>
+    <div id="vehicle" hidden><label for="reference">Immatriculation, n° de dossier ou e-mail <small>facultatif</small></label><input id="reference" type="text" maxlength="254" placeholder="AB-123-CD, MV260001 ou client@exemple.fr" disabled></div>
+   </div>
+   <div id="accessField" hidden><label for="clientMail">Adresse e-mail du client <small>si un accès client est concerné</small></label><input id="clientMail" type="email" placeholder="Ex. client@exemple.fr" autocomplete="off" maxlength="254" disabled></div>
+   <div><label for="subject">Titre de la demande</label><input id="subject" type="text" required maxlength="150" placeholder="Ex. Impossible de se connecter à son compte"></div>
+   <div><label for="bodyText">Description</label><div class="editor" id="dropMain">
+    <textarea id="bodyText" maxlength="10000" rows="3" required placeholder="Que se passe-t-il ? Indiquez depuis quand, le message d’erreur et les personnes concernées."></textarea>
+    <div class="files" id="mainFiles"></div>
+    <div class="editorFoot"><label class="paper"><i data-i="clip"></i>Joindre un fichier<input type="file" accept=".jpg,.jpeg,.png,.pdf" id="mainFile" multiple aria-label="Joindre un fichier à la demande"></label><span class="size"><span id="fileLimit"></span></span></div>
+   </div><div class="error" role="alert" id="mainWarn"></div></div>
+   <fieldset id="levels"><legend>Urgence <span>Quel est l’impact sur votre travail ?</span></legend><div id="urgencies"></div></fieldset>
+   <div class="error" id="error" role="alert"></div>
+   <div class="row sendrow"><span class="note"><i data-i="lock"></i>Votre demande sera transmise au support IT.</span><button type="submit" class="primary"><i data-i="send"></i>Créer le ticket</button></div>
+  </form>
+  <aside>
+   <section class="card recent"><div class="row heading"><h2>Mes derniers tickets</h2><button class="miniIcon" data-page="mine" aria-label="Afficher tous mes tickets"><i data-i="arrow"></i></button></div>
+   <div id="recents" aria-live="polite"><p class="statusline">Chargement des tickets…</p></div>
+   <button class="showAll" data-page="mine">Voir tous mes tickets<i data-i="arrow"></i></button>
+   </section>
+   <section class="card test advice" id="advice">
+    <div class="testHead"><i data-i="info"></i><h2 id="tipTitle">Un conseil</h2></div>
+    <p id="tip" aria-live="polite"></p>
+    <button class="secondary" id="readGuide"><i data-i="help"></i>Consulter le guide</button>
+   </section>
+  </aside>
+ </div>
+</section>
+<section id="tracking" hidden class="wrap">
+ <div class="row listTitle"><div><h1>Mes tickets<span>.</span></h1><p>Retrouvez vos demandes et vos échanges avec le support.</p></div><button class="primary" data-page="new"><i data-i="plus"></i>Nouvelle demande</button></div>
+ <div class="card listCard">
+  <div class="toolrow"><button id="refresh" class="miniIcon" title="Actualiser les tickets" aria-label="Actualiser les tickets"><i data-i="refresh"></i></button><div id="filters" role="group" aria-label="Filtrer par statut"></div><label class="search"><i data-i="search"></i><input id="query" type="search" aria-label="Rechercher un ticket" placeholder="Titre, numéro, application…" maxlength="120"></label></div>
+  <div class="listLabels lineGrid"><span>Demande</span><span>Statut</span><span>Urgence</span><span>Dernière activité</span><span></span></div>
+  <div id="tickets"></div>
+  <div id="total" role="status"></div>
+ </div>
+ <p class="footnote" id="limitInfo" hidden><i data-i="info"></i>Seuls les 200 derniers tickets apparaissent ici. Pour consulter les plus anciens, ouvrez GLPI.</p>
+</section>
+</main>
+<dialog id="drawer" aria-labelledby="ticketTitle">
+ <div class="drawerBody">
+  <div class="drawerTop"><div class="row"><div id="ticketTag"></div><button class="miniIcon close" aria-label="Fermer le ticket"><i data-i="x"></i></button></div><h2 id="ticketTitle"></h2>
+   <div id="attributes"></div><p id="context" hidden></p>
+  </div>
+  <p id="actionResult" role="status" hidden></p>
+  <div id="conversation" tabindex="0">
+   <p id="detailStatus" class="statusline" role="status" hidden></p><button class="secondary" type="button" id="retryDetail" hidden>Réessayer</button>
+   <h3 id="historyTitle">Échanges avec le support</h3><div id="messages"></div>
+  </div>
+  <form method="post" id="answer" novalidate autocomplete="off"><label for="reply">Votre réponse</label><div class="editor" id="dropReply">
+    <textarea id="reply" rows="2" placeholder="Apportez une précision au support…" maxlength="10000" required></textarea><div id="replyFiles" class="files"></div>
+    <div class="editorFoot"><label class="paper"><i data-i="clip"></i>Joindre un fichier<input id="replyFile" type="file" accept=".jpg,.jpeg,.png,.pdf" multiple aria-label="Joindre un fichier à la réponse"></label><button class="primary" type="submit"><i data-i="send"></i>Répondre</button></div></div>
+   <div id="replyWarn" class="error" role="alert"></div><p class="replyNote" id="replyLimit"></p>
+  </form>
+  <p id="locked" hidden></p>
+ </div>
+</dialog>
+<dialog id="modal" aria-labelledby="modalHeading"><div class="row"><h2 id="modalHeading"></h2><button class="miniIcon close" aria-label="Fermer"><i data-i="x"></i></button></div><div id="modalContent"></div><div class="modalFoot" id="modalActions"></div></dialog>
+
+<noscript>Activez JavaScript dans votre navigateur pour accéder au portail.</noscript>
+<script type="module" src="@@ROOT@@/js/portal.js?v=1.0.0"></script>
+</body></html>

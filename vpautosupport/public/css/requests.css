@@ -1,0 +1,42 @@
+#firstName{color:inherit;overflow-wrap:anywhere}
+#urgencies.size1{grid-template-columns:1fr}
+#urgencies.size2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:606px){#urgencies.size3,#urgencies.size5{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.welcome{max-width:60%}
+.native{display:inline-flex;align-items:center;gap:6px;min-height:38px;font-size:13px;font-weight:620;background:#f0f3f6;border-radius:9px;padding:0 12px;color:var(--ink);text-decoration:none}
+.native svg{width:16px;height:16px;transform:rotate(-45deg)}
+.native:hover{background:#e2e8ed}
+#refresh{order:3;flex-shrink:0}
+#refresh:disabled svg{opacity:.5}
+#tracking .search{margin-left:auto}
+#tracking .toolrow{gap:9px}
+.statusline{padding:24px 12px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.retry{margin:0 12px 16px}
+#actionResult{padding:12px 24px;font-size:14px;color:#175d43;background:#e6f8ef;overflow-wrap:anywhere;max-height:24dvh;overflow:auto;flex-shrink:0}
+#actionResult.caution{background:#fff3db;color:#814507}
+#attributes .topic span,.welcome,.smallname,.postHead b{overflow-wrap:anywhere}
+#attributes .topic{min-width:0}
+.postHead time{flex-shrink:0}
+.post .file{color:#345c89;text-decoration:underline;text-underline-offset:2px;word-break:break-word}
+.post .file:focus-visible{outline-offset:1px}
+.smallname{display:block}
+button:disabled,form[aria-busy=true]{cursor:wait}
+form[aria-busy=true] .primary{opacity:.7}
+#drawer .close:disabled{opacity:.4}
+#answer .editorFoot{flex-wrap:wrap}
+#fileLimit{overflow-wrap:anywhere}
+#dropMain .editorFoot{flex-wrap:wrap}
+#dropMain .size{margin-left:auto;text-align:right}
+#request .sendrow .primary{flex-shrink:0}
+#request .note{font-size:12px}
+#request>.error:not(:empty){margin-top:0}
+@media(max-width:850px){#tracking .search{flex:1;min-width:160px}#filters{flex:1 0 100%}}
+@media(max-width:605px){
+ .native{font-size:12px;padding:0 8px;min-height:34px}
+ #tracking .search{min-width:130px}
+ #dropMain .size{width:100%;margin-left:0;text-align:left;padding-bottom:7px}
+ #dropMain .editorFoot{gap:0}
+ #actionResult{padding:10px 16px;font-size:13px}
+}
+@media(max-width:380px){.native svg{display:none}.postHead{flex-wrap:wrap}}
+
