@@ -25,6 +25,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '8.2'
+          extensions: mysqli, intl, gd, mbstring, curl, xml, zip, bcmath, fileinfo
+          coverage: none
       - name: Vérifier les sources
         run: |
           set -euo pipefail
@@ -38,6 +43,12 @@ jobs:
           curl -fsSL --retry 3 https://github.com/glpi-project/glpi/releases/download/11.0.8/glpi-11.0.8.tgz | tar xz -C "$RUNNER_TEMP"
           cd "$RUNNER_TEMP/glpi"
           php bin/console db:install -H 127.0.0.1 -d vpauto_test -u vpautoci -pdisposable_ci_only -n --lang=en_GB
+          curl -fsSL --retry 3 https://github.com/Maxvpauto/vpautosupport/archive/d430200ab9e061305e4f747d8d3679ed12bbc747.tar.gz | tar xz -C plugins --strip-components=1 vpautosupport-d430200ab9e061305e4f747d8d3679ed12bbc747/vpautosupport
+          php bin/console plugin:install --username=glpi vpautosupport -n --lang=en_GB
+          php bin/console plugin:activate vpautosupport -n --lang=en_GB
+          php bin/console plugin:list -n --lang=en_GB
+          php bin/console plugin:deactivate vpautosupport -n --lang=en_GB
+          mv plugins/vpautosupport "$RUNNER_TEMP/previous-plugin"
           cp -r "$GITHUB_WORKSPACE/vpautosupport" plugins/
           php bin/console plugin:install --username=glpi vpautosupport -n --lang=en_GB
           php bin/console plugin:activate vpautosupport -n --lang=en_GB
@@ -58,3 +69,7 @@ jobs:
           git archive --format=zip -o vpautosupport-test.zip HEAD vpautosupport/
           unzip -tq vpautosupport-test.zip
           sha256sum vpautosupport-test.zip
+          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/archive/$GITHUB_SHA.zip" -o source.zip
+          unzip -q source.zip '*/vpautosupport/*' -d "$RUNNER_TEMP/check-package"
+          diff -qr vpautosupport "$RUNNER_TEMP/check-package/vpautosupport-$GITHUB_SHA/vpautosupport"
+          sha256sum source.zip

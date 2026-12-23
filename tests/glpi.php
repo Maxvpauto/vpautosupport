@@ -109,6 +109,8 @@ try {
     checkIt(Statistics::allowed() && Statistics::getMenuContent(), 'technicien · menu GLPI');
     checkIt(!str_contains(Portal::page()->getContent(), 'stats.php'), 'aucun lien statistiques sur le portail technicien');
     checkIt(Statistics::report([])['rated'] === 0, 'statistiques initiales vides');
+    $menu = Html::generateMenuSession(true);
+    checkIt(isset($menu['helpdesk']['content'][strtolower(Statistics::class)]), 'menu Assistance GLPI du technicien');
     $profile = $_SESSION['glpiactiveprofile'];
     $_SESSION['glpiactiveprofile']['name'] = 'Observateur';
     checkIt(!Statistics::allowed() && !Statistics::getMenuContent(), 'autre profil central refusé');
@@ -178,6 +180,7 @@ try {
     ciLogin('tech');
     (new Ticket())->update(['id'=>$manual,'status'=>Ticket::CLOSED]);
     checkIt(statusOf($manual) === Ticket::CLOSED, 'technicien · clôture sans note');
+    $notify = ciSolved();
     $auto = ciSolved();
     $old = ciSolved();
     ciLogin('glpi');
@@ -190,6 +193,23 @@ try {
     ageTicket($auto, 5);
     runCron();
     checkIt(ResolutionTask::cycle($auto)['reminded'] && statusOf($auto) === Ticket::SOLVED, 'J+5 traité une fois, notifications désactivées');
+    $DB->update('glpi_tickets_users', ['use_notification'=>1,'alternative_email'=>'requester@example.org'],
+        ['tickets_id'=>$notify,'type'=>CommonITILActor::REQUESTER]);
+    $DB->update('glpi_tickets_users', ['use_notification'=>1,'alternative_email'=>'tech@example.org'],
+        ['tickets_id'=>$notify,'type'=>CommonITILActor::ASSIGN]);
+    $CFG_GLPI['url_base'] = 'https://helpdesk.example.org/glpi';
+    $CFG_GLPI['use_notifications'] = $CFG_GLPI['notifications_mailing'] = 1;
+    $CFG_GLPI['noreply_email'] = 'support@example.org';
+    $CFG_GLPI['noreply_email_name'] = 'Support CI';
+    ageTicket($notify, 5);
+    runCron();
+    runCron();
+    $queue = (new QueuedNotification())->find(['event'=>'vpautosupport_reminder','items_id'=>$notify]);
+    $queued = reset($queue);
+    checkIt(count($queue) === 1 && $queued['recipient'] === 'requester@example.org'
+        && str_contains($queued['body_text'], '/plugins/vpautosupport/front/index.php#ticket-' . $notify),
+        'J+5 · une notification en file pour le demandeur seul, lien direct, aucun envoi');
+    $CFG_GLPI['use_notifications'] = $CFG_GLPI['notifications_mailing'] = 0;
     ageTicket($auto, 7);
     runCron();
     checkIt(statusOf($auto) === Ticket::CLOSED && statusOf($old) === Ticket::SOLVED, 'J+7 sans toucher au stock historique');
@@ -197,6 +217,9 @@ try {
     checkIt($stats['rated'] === 1 && $stats['closed'] === 3 && $stats['quality'] == 5 && $stats['speed'] == 3,
         'moyennes indépendantes et participation 1 sur 3');
     checkIt(Statistics::report(['tech'=>$admin])['rated'] === 1, 'filtre technicien');
+    $page = require GLPI_ROOT . '/plugins/vpautosupport/front/stats.php';
+    checkIt($page->getStatusCode() === 200 && str_contains($page->getContent(), 'Qualité de la résolution')
+        && !str_contains($page->getContent(), 'Avis privé <test>'), 'page GLPI de statistiques et échappement');
     fwrite(STDOUT, "SUCCÈS · GLPI 11.0.8\n");
 } catch (Throwable $e) {
     fwrite(STDERR, get_class($e) . ' ' . $e->getMessage() . "\n" . $e->getTraceAsString() . "\n");
