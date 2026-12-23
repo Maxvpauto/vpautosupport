@@ -31,8 +31,8 @@ function ciLogin(string $name): int
     Session::destroy();
     Session::start();
     $auth = new Auth();
-    $auth->user = getItemByTypeName(User::class, $name);
-    if (!$auth->user instanceof User) {
+    $auth->user = new User();
+    if (!$auth->user->getFromDBbyName($name)) {
         throw new RuntimeException('Compte absent ' . $name);
     }
     $auth->auth_succeded = true;
@@ -45,7 +45,9 @@ function ciLogin(string $name): int
 function ciSolved(): int
 {
     $admin = ciLogin('glpi');
-    $uid = (int) getItemByTypeName(User::class, 'post-only', true);
+    $requester = new User();
+    $requester->getFromDBbyName('post-only');
+    $uid = (int) $requester->getID();
     $ticket = new Ticket();
     $id = (int) $ticket->add(['entities_id' => 0, 'name' => 'CI VPauto', 'content' => 'Incident fictif',
         '_users_id_requester' => $uid, '_users_id_assign' => $admin]);
@@ -111,6 +113,33 @@ try {
     $_SESSION['glpiactiveprofile']['name'] = 'Observateur';
     checkIt(!Statistics::allowed() && !Statistics::getMenuContent(), 'autre profil central refusé');
     $_SESSION['glpiactiveprofile'] = $profile;
+    ciLogin('glpi');
+    $tech = new User();
+    $tech->getFromDBbyName('tech');
+    $techId = (int) $tech->getID();
+    $DB->update('glpi_users', ['firstname'=>'Camille','realname'=>'Test'], ['id'=>$techId]);
+    $requester = new User();
+    $requester->getFromDBbyName('post-only');
+    $groupId = (int) (new Group())->add(['name'=>'Assistance CI', 'entities_id'=>0, 'is_assign'=>1]);
+    $open = (int) (new Ticket())->add(['entities_id'=>0, 'name'=>'CI Affectation', 'content'=>'Cas fictif',
+        '_users_id_requester'=>(int) $requester->getID()]);
+    $support = new Support();
+    ciLogin('post-only');
+    $row = $support->detail($open);
+    checkIt(!$row['technicians'] && !$row['teams'], 'aucune affectation');
+    ciLogin('glpi');
+    checkIt((new Group_Ticket())->add(['tickets_id'=>$open,'groups_id'=>$groupId,'type'=>CommonITILActor::ASSIGN]), 'affecter une équipe');
+    ciLogin('post-only');
+    $row = $support->detail($open);
+    checkIt(!$row['technicians'] && $row['teams'] === ['Assistance CI'], 'équipe seule dans le détail');
+    checkIt($support->listMine()[0]['teams'] === ['Assistance CI'], 'équipe seule dans la liste');
+    ciLogin('glpi');
+    checkIt((new Ticket_User())->add(['tickets_id'=>$open,'users_id'=>$techId,'type'=>CommonITILActor::ASSIGN]), 'affecter un technicien');
+    ciLogin('post-only');
+    $row = $support->detail($open);
+    checkIt($row['technicians'] === ['Camille Test'] && !$row['teams'], 'technicien prioritaire dans le détail');
+    $row = $support->listMine()[0];
+    checkIt($row['technicians'] === ['Camille Test'] && !$row['teams'], 'technicien prioritaire dans la liste');
     $id = ciSolved();
     checkIt(!Statistics::allowed() && !Statistics::getMenuContent(), 'profil demandeur sans menu');
     $denied = require GLPI_ROOT . '/plugins/vpautosupport/front/stats.php';
