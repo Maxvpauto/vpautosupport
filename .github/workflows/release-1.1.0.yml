@@ -1,63 +1,75 @@
-name: Publier Support VPauto 1.1.0
+name: Vérifier le ZIP de mise à jour et le retour arrière
 on:
   push:
     branches: [release/v1.1.0]
-permissions: {}
+permissions:
+  contents: read
 jobs:
-  package:
-    if: github.repository == 'Maxvpauto/vpautosupport'
+  tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    env:
-      REV: 1e1f9abd5eb4a3a95e4d3982c33f73c8c313d0a2
-      PKG: vpautosupport-1.1.0.zip
-    steps:
-      - name: Vérifier les sources validées et isoler le dossier du plugin
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/archive/$REV.zip" -o source.zip
-          echo '4f26c79e0bec33a59a9ff4453666cb52f5167c3383ae67012f6be3000246ac98  source.zip' | sha256sum --check -
-          unzip -q source.zip '*/vpautosupport/*'
-          cd "vpautosupport-$REV"
-          test -f vpautosupport/setup.php
-          test -f vpautosupport/src/Statistics.php
-          test -z "$(find vpautosupport -type l -print -quit)"
-          grep -F "'version' => '1.1.0'" vpautosupport/setup.php
-          LC_ALL=C find vpautosupport -type f | LC_ALL=C sort | zip -qX "../$PKG" -@
-          cd ..
-          unzip -tq "$PKG"
-          unzip -q "$PKG" -d check
-          diff -qr "vpautosupport-$REV/vpautosupport" check/vpautosupport
-          sha256sum "$PKG" | tee "$PKG.sha256"
-      - name: Créer la release et joindre le ZIP avec son empreinte
+    timeout-minutes: 12
+    services:
+      db:
+        image: mariadb:11.4
         env:
-          GH_TOKEN: ${{ github.token }}
+          MARIADB_RANDOM_ROOT_PASSWORD: "1"
+          MARIADB_DATABASE: vpauto_test
+          MARIADB_USER: vpautoci
+          MARIADB_PASSWORD: disposable_ci_only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=24
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a
+        with:
+          php-version: '8.2'
+          extensions: mysqli, intl, gd, mbstring, curl, xml, zip, bcmath, fileinfo
+          coverage: none
+      - name: Vérifier les sources
         run: |
           set -euo pipefail
-          cat > notes.md <<'END'
-          Extension Support VPauto pour GLPI 11.0.8.
-
-          - Mes tickets affiche le technicien affecté, ou l’équipe à défaut.
-          - La validation demande deux notes. Le refus motivé rouvre la demande.
-          - Le tableau Satisfaction VPauto est réservé aux administrateurs et aux techniciens dans GLPI classique.
-          - Le rappel à J+5 et la clôture à J+7 concernent les nouvelles résolutions de toutes les entités et de tous les canaux. Le stock déjà résolu reste exclu de ces traitements.
-
-          Utiliser **vpautosupport-1.1.0.zip** et vérifier son empreinte avant installation. Sauvegarder la base et la version précédente avant la mise à jour. Conserver la clôture automatique native sur Jamais pour éviter un traitement concurrent. Vérifier l’action VpautoResolve après activation.
-          END
-          gh release create v1.1.0 "$PKG" "$PKG.sha256" --repo "$GITHUB_REPOSITORY" --target "$REV" --title "Support VPauto 1.1.0 pour GLPI" --notes-file notes.md
-      - name: Contrôler le téléchargement public sans authentification
+          find vpautosupport -name '*.php' -print0 | xargs -0 -n1 php -l
+          for f in vpautosupport/public/js/*.js; do node --input-type=module --check < "$f"; done
+      - name: Préparer GLPI dans le répertoire temporaire
         run: |
           set -euo pipefail
-          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v1.1.0"
-          mkdir public-check
-          cd public-check
-          curl -fsSL --retry 4 --retry-all-errors "$url/$PKG" -o "$PKG"
-          curl -fsSL --retry 4 --retry-all-errors "$url/$PKG.sha256" -o "$PKG.sha256"
-          cmp "$PKG.sha256" "../$PKG.sha256"
-          sha256sum --check "$PKG.sha256"
-          unzip -tq "$PKG"
-          unzip -q "$PKG"
-          diff -qr "../vpautosupport-$REV/vpautosupport" vpautosupport
-          echo "OK · archive publique identique au plugin testé"
+          php --version
+          php -m
+          curl -fsSL --retry 3 https://github.com/glpi-project/glpi/releases/download/11.0.8/glpi-11.0.8.tgz | tar xz -C "$RUNNER_TEMP"
+          sudo mkdir -p /var/www/html /var/backups
+          test ! -e /var/www/html/glpi
+          sudo mv "$RUNNER_TEMP/glpi" /var/www/html/glpi
+          sudo chown -R "$(id -u):$(id -g)" /var/www/html/glpi
+          cd /var/www/html/glpi
+          php bin/console db:install -H 127.0.0.1 -d vpauto_test -u vpautoci -pdisposable_ci_only -n --lang=en_GB
+          curl -fsSL --retry 3 https://github.com/Maxvpauto/vpautosupport/archive/d430200ab9e061305e4f747d8d3679ed12bbc747.tar.gz | tar xz -C plugins --strip-components=1 vpautosupport-d430200ab9e061305e4f747d8d3679ed12bbc747/vpautosupport
+          php bin/console plugin:install --username=glpi vpautosupport -n --lang=en_GB
+          php bin/console plugin:activate vpautosupport -n --lang=en_GB
+          php bin/console plugin:list -n --lang=en_GB
+          sudo chown -R www-data:www-data /var/www/html/glpi
+      - name: Mise à jour du plugin sur le serveur jetable
+        run: |
+          set -euo pipefail
+          bash -n deploy/update-1.1.0.sh
+          bash -n deploy/rollback-1.0.0.sh
+          for script in update-1.1.0.sh rollback-1.0.0.sh; do
+            curl -fsSL --retry 4 --retry-all-errors "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/deploy/$script" -o "$script"
+            cmp "$script" "deploy/$script"
+            sha256sum "$script"
+          done
+          sudo bash deploy/update-1.1.0.sh
+          diff -qr vpautosupport /var/www/html/glpi/plugins/vpautosupport
+          echo "OK · fichier ZIP publié installé par les commandes Bash"
+      - name: Retour à la 1.0.0 avec conservation des deux versions
+        run: |
+          set -euo pipefail
+          backup=$(sudo find /var/backups -mindepth 1 -maxdepth 1 -type d -name 'vpautosupport-1.0.0-????????' -print)
+          test -d "$backup"
+          sudo bash deploy/rollback-1.0.0.sh "$backup"
+          sudo diff -qr "$backup/original" /var/www/html/glpi/plugins/vpautosupport
+          echo "OK · restauration de la version 1.0.0"
