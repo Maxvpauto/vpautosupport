@@ -1,0 +1,63 @@
+name: Publier Support VPauto 1.1.0
+on:
+  push:
+    branches: [release/v1.1.0]
+permissions: {}
+jobs:
+  package:
+    if: github.repository == 'Maxvpauto/vpautosupport'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      REV: 1e1f9abd5eb4a3a95e4d3982c33f73c8c313d0a2
+      PKG: vpautosupport-1.1.0.zip
+    steps:
+      - name: Vérifier les sources validées et isoler le dossier du plugin
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/archive/$REV.zip" -o source.zip
+          echo '4f26c79e0bec33a59a9ff4453666cb52f5167c3383ae67012f6be3000246ac98  source.zip' | sha256sum --check -
+          unzip -q source.zip '*/vpautosupport/*'
+          cd "vpautosupport-$REV"
+          test -f vpautosupport/setup.php
+          test -f vpautosupport/src/Statistics.php
+          test -z "$(find vpautosupport -type l -print -quit)"
+          grep -F "'version' => '1.1.0'" vpautosupport/setup.php
+          LC_ALL=C find vpautosupport -type f | LC_ALL=C sort | zip -qX "../$PKG" -@
+          cd ..
+          unzip -tq "$PKG"
+          unzip -q "$PKG" -d check
+          diff -qr "vpautosupport-$REV/vpautosupport" check/vpautosupport
+          sha256sum "$PKG" | tee "$PKG.sha256"
+      - name: Créer la release et joindre le ZIP avec son empreinte
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'END'
+          Extension Support VPauto pour GLPI 11.0.8.
+
+          - Mes tickets affiche le technicien affecté, ou l’équipe à défaut.
+          - La validation demande deux notes. Le refus motivé rouvre la demande.
+          - Le tableau Satisfaction VPauto est réservé aux administrateurs et aux techniciens dans GLPI classique.
+          - Le rappel à J+5 et la clôture à J+7 concernent les nouvelles résolutions de toutes les entités et de tous les canaux. Le stock déjà résolu reste exclu de ces traitements.
+
+          Utiliser **vpautosupport-1.1.0.zip** et vérifier son empreinte avant installation. Sauvegarder la base et la version précédente avant la mise à jour. Conserver la clôture automatique native sur Jamais pour éviter un traitement concurrent. Vérifier l’action VpautoResolve après activation.
+          END
+          gh release create v1.1.0 "$PKG" "$PKG.sha256" --repo "$GITHUB_REPOSITORY" --target "$REV" --title "Support VPauto 1.1.0 pour GLPI" --notes-file notes.md
+      - name: Contrôler le téléchargement public sans authentification
+        run: |
+          set -euo pipefail
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v1.1.0"
+          mkdir public-check
+          cd public-check
+          curl -fsSL --retry 4 --retry-all-errors "$url/$PKG" -o "$PKG"
+          curl -fsSL --retry 4 --retry-all-errors "$url/$PKG.sha256" -o "$PKG.sha256"
+          cmp "$PKG.sha256" "../$PKG.sha256"
+          sha256sum --check "$PKG.sha256"
+          unzip -tq "$PKG"
+          unzip -q "$PKG"
+          diff -qr "../vpautosupport-$REV/vpautosupport" vpautosupport
+          echo "OK · archive publique identique au plugin testé"
