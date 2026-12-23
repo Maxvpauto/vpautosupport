@@ -22,7 +22,7 @@ jobs:
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=5s --health-timeout=5s --health-retries=24
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Vérifier les sources
@@ -44,8 +44,9 @@ jobs:
           php bin/console plugin:list --path -n --lang=en_GB
       - name: Vérifier le cycle des tickets
         run: |
-          if [ -f tests/glpi.php ]; then php tests/glpi.php "$RUNNER_TEMP/glpi"; fi
-          if [ -f tests/portal.mjs ]; then node tests/portal.mjs; fi
+          set -euo pipefail
+          node tests/portal.mjs
+          php tests/glpi.php "$RUNNER_TEMP/glpi"
       - name: Préparer le paquet de recette
         run: |
           set -euo pipefail

@@ -1,4 +1,4 @@
-import {$, icon, safe, pic, names, routes, urg, signal, plain, current, resetCategory, clearError} from './catalog.js?v=1.0.0';
+import {$, icon, safe, pic, names, routes, urg, signal, plain, current, resetCategory, clearError} from './catalog.js?v=1.1.0';
 
 const config=JSON.parse(document.body.dataset.config);
 document.body.removeAttribute('data-config');
@@ -165,6 +165,138 @@ function normalize(ticket){
 function picture(t){
   return t.index>=0?pic(t.index,true,t.leaf):'<span class="topicImg" aria-hidden="true">'+icon('ticket')+'</span>';
 }
+// The list and the detail share capabilities, but the server rechecks them on POST.
+function canDecide(t,action){
+  return t?.status===5 && positive(t.id) && typeof t.revision==='string' && t.revision.length>0 &&
+    Number.isSafeInteger(t.solutionId) && t.solutionId>=0 &&
+    ((action==='approve'&&t.canApprove===true)||(action==='refuse'&&t.canRefuse===true));
+}
+function decisionActions(t){
+  const button=(action,label)=>canDecide(t,action)?
+    '<button type="button" class="'+(action==='approve'?'primary':'secondary')+'" data-decision="'+action+
+    '" data-ticket-id="'+t.id+'" aria-haspopup="dialog">'+(action==='approve'?icon('check'):'')+label+
+    '<span class="sr"> · Ticket n° '+t.id+'</span></button>':'';
+  const actions=button('approve','Valider la résolution')+button('refuse','Mon problème persiste');
+  return actions?'<div class="resolutionActions">'+actions+'</div>':'';
+}
+function assignment(t){
+  // Show people first. A group is useful only before a technician takes over.
+  for(const entries of [t.technicians,t.teams]){
+    if(!Array.isArray(entries))continue;
+    const names=entries.filter(name=>typeof name==='string').map(name=>name.trim()).filter(Boolean);
+    if(names.length)return 'Assigné à '+names.join(', ');
+  }
+  return '';
+}
+function ticketRow(t){
+  const assigned=assignment(t);
+  const line='<button class="lineGrid listItem" type="button" data-ticket="'+t.id+'"><span class="topic">'+picture(t)+
+    '<span class="subjectLine"><strong>'+safe(t.subject)+'</strong><span class="smallname">#'+t.id+' · '+safe(t.app)+
+    (assigned?' · <span class="assigned">'+safe(assigned)+'</span>':'')+'</span></span></span>'+
+    badge(t.status)+level(t.urgency)+'<span class="date">'+stamp(t.modified||t.created,true)+'</span>'+icon('chev')+'</button>';
+  const actions=decisionActions(t);
+  return actions?'<div class="solvedRow">'+line+actions+'</div>':line;
+}
+
+const decision=$('decision'), decisionForm=$('decisionForm'), submitDecision=$('decisionSubmit');
+const comment=$('decisionComment');
+const scale={
+  quality:['Très mauvaise','Mauvaise','Moyenne','Bonne','Excellente'],
+  speed:['Très lente','Lente','Correcte','Rapide','Très rapide']
+};
+let pending=null;
+for(const [name,labels] of Object.entries(scale)){
+  $(name+'Stars').innerHTML=labels.map((label,i)=>{
+    const text=(i+1)+' étoile'+(i?'s':'')+' sur 5 · '+label;
+    return '<label title="'+text+'"><input class="sr" type="radio" name="'+name+'" value="'+(i+1)+'" required aria-label="'+text+'">'+
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4 15 8.6 21.8 9.6 16.9 14.4 18 21.2 12 18 6 21.2 7.1 14.4 2.2 9.6 9 8.6Z"/></svg></label>';
+  }).join('');
+}
+function decisionValues(){
+  if(!pending)return null;
+  const {ticket,action}=pending;
+  const {id,solutionId,revision}=ticket;
+  const values={id,solutionId,revision,comment:comment.value.trim()};
+  if(!canDecide(ticket,action)||comment.value.length>2000)return null;
+  if(action==='refuse')return values.comment?values:null;
+  for(const name of Object.keys(scale)){
+    const value=decisionForm.elements.namedItem(name).value;
+    if(!/^[1-5]$/.test(value))return null;
+    values[name]=Number(value);
+  }
+  return values;
+}
+function updateDecision(){
+  for(const name of Object.keys(scale)){
+    const n=Number(decisionForm.elements.namedItem(name).value);
+    $(name+'Score').textContent=scale[name][n-1]?n+'/5 · '+scale[name][n-1]:'';
+  }
+  submitDecision.disabled=busy||!decisionValues();
+}
+function openDecision(ticket,action){
+  if(busy||decision.open||!canDecide(ticket,action))return;
+  pending={ticket,action};
+  const approve=action==='approve';
+  decisionForm.reset();
+  $('decisionTitle').textContent=approve?'Notez la résolution de votre ticket':'Mon problème persiste';
+  $('decisionTicket').textContent='#'+ticket.id+' · '+ticket.subject;
+  $('solutionText').textContent=String(ticket.solutionText||'').trim();
+  $('proposedSolution').hidden=!$('solutionText').textContent;
+  $('decisionHelp').textContent=approve?'Choisissez une note de 1 à 5 étoiles pour chaque critère. Les deux notes sont obligatoires pour clôturer le ticket.':
+    'Décrivez ce qui ne fonctionne toujours pas. Le support recevra votre message et le ticket sera rouvert.';
+  $('scores').hidden=$('scores').disabled=!approve;
+  $('commentLabel').textContent=approve?'Commentaire (facultatif)':'Votre message au support (obligatoire)';
+  comment.required=!approve;
+  comment.placeholder=approve?'Que pouvons-nous améliorer ?':'Qu’avez-vous constaté après avoir essayé la solution ?';
+  $('decisionError').textContent='';
+  submitDecision.textContent=approve?'Valider et clôturer':'Rouvrir le ticket';
+  updateDecision();
+  decision.showModal();
+  decision.scrollTop=0;
+}
+decisionForm.oninput=updateDecision;
+decision.oncancel=ev=>{if(busy)ev.preventDefault()};
+decision.onclose=()=>{
+  if(decision.open)return;
+  pending=null;
+  decisionForm.reset();
+  for(const id of ['decisionTicket','solutionText','decisionError'])$(id).textContent='';
+};
+decisionForm.onsubmit=async ev=>{
+  ev.preventDefault();
+  if(busy||!decision.open)return;
+  const values=decisionValues();
+  if(!values){updateDecision();return}
+  const {action}=pending;
+  const approve=action==='approve';
+  const body=new FormData();
+  for(const [key,value] of Object.entries(values))body.set(key,value);
+  const label=submitDecision.textContent;
+  busy=decisionForm.inert=submitDecision.disabled=true;
+  decisionForm.setAttribute('aria-busy','true');
+  submitDecision.textContent='Envoi en cours…';
+  $('decisionError').textContent='';
+  let result;
+  try{
+    result=await request(action,null,body);
+    const status=Number(result.status);
+    if(Number(result.id)!==values.id||(approve?status!==6:![1,2,3,4].includes(status)))throw new Error(unknownResult);
+  }catch(error){
+    $('decisionError').textContent=error.message;
+    return;
+  }finally{
+    busy=decisionForm.inert=false;
+    decisionForm.setAttribute('aria-busy','false');
+    submitDecision.textContent=label;
+    updateDecision();
+    if($('decisionError').textContent)$('decisionError').focus();
+  }
+  decision.close();
+  const notice=approve?'Merci pour vos notes. Votre ticket est clos.':'Ticket rouvert. Votre message a été transmis au support.';
+  openTicket(values.id,notice,result.warning);
+  refresh();
+};
+
 function drawList(){
   for(const b of $('filters').querySelectorAll('button'))b.setAttribute('aria-pressed',String(+b.dataset.where===filter));
   $('limitInfo').hidden=tickets.length<200;
@@ -189,9 +321,7 @@ function drawList(){
     const statusMatch=!filter || (filter===1?t.status>=1&&t.status<=4:t.status===filter+2);
     return statusMatch && plain([t.id,t.subject,t.app,t.categoryName,t.entity].join(' ')).includes(query);
   });
-  $('tickets').innerHTML=results.map(t=>'<button class="lineGrid listItem" type="button" data-ticket="'+t.id+'"><span class="topic">'+picture(t)+
-    '<span class="subjectLine"><strong>'+safe(t.subject)+'</strong><span class="smallname">#'+t.id+' · '+safe(t.app)+'</span></span></span>'+
-    badge(t.status)+level(t.urgency)+'<span class="date">'+stamp(t.modified||t.created,true)+'</span>'+icon('chev')+'</button>').join('')||
+  $('tickets').innerHTML=results.map(ticketRow).join('')||
     '<div class="empty"><span class="emptyicon">'+icon('search')+'</span><h3>'+(tickets.length?'Aucun ticket trouvé':'Vous n’avez pas encore de ticket')+'</h3>'+
     (tickets.length?'<p>Essayez un autre mot ou changez de statut.</p><button class="secondary" id="resetSearch">Afficher tous les tickets</button>':
     (canCreate?'<p>Vos demandes apparaîtront ici.</p><button class="secondary" data-page="new">Créer un ticket</button>':''))+'</div>';
@@ -245,6 +375,7 @@ async function openTicket(id,notice='',warning='',toBottom=false){
   if(!positive(id))return;
   const version=++generation;
   detailId=Number(id);active=null;
+  $('ticketActions').replaceChildren();$('ticketActions').hidden=true;
   $('ticketTitle').textContent='Ticket n° '+detailId;
   $('ticketTag').textContent='';
   $('attributes').replaceChildren();$('context').hidden=true;
@@ -265,12 +396,14 @@ async function openTicket(id,notice='',warning='',toBottom=false){
     $('ticketTag').innerHTML='Ticket #'+t.id+badge(t.status);
     $('ticketTitle').textContent=t.subject;
     $('attributes').innerHTML='<span class="topic">'+picture(t)+'<span>'+safe(t.app)+'</span></span>'+level(t.urgency,true);
-    $('context').textContent=['Ouvert le '+stamp(t.created),typeof t.entity==='string'&&!/^\d+$/.test(t.entity)?t.entity:''].filter(Boolean).join(' · ');
+    $('context').textContent=['Ouvert le '+stamp(t.created),typeof t.entity==='string'&&!/^\d+$/.test(t.entity)?t.entity:'',assignment(t)].filter(Boolean).join(' · ');
     $('context').hidden=false;
+    const actions=decisionActions(t);
+    $('ticketActions').innerHTML=actions;$('ticketActions').hidden=!actions;
     renderThread(t);
     $('historyTitle').hidden=false;$('detailStatus').hidden=true;
     const can=t.canReply===true;
-    $('answer').hidden=!can;$('locked').hidden=can;
+    $('answer').hidden=!can;$('locked').hidden=can||!!actions;
     $('locked').textContent=can?'':'Ce ticket est en lecture seule.';
     if(can){
       $('reply').value=drafts.get(t.id)?.text||'';
@@ -366,6 +499,11 @@ document.addEventListener('click',ev=>{
   if(!btn||busy)return;
   if(btn.classList.contains('close'))btn.closest('dialog').close();
   else if(btn.dataset.page){page(btn.dataset.page);refresh()}
+  else if(btn.dataset.decision){
+    const id=Number(btn.dataset.ticketId);
+    const ticket=drawer.open?active:tickets.find(t=>t.id===id);
+    if(ticket?.id===id)openDecision(ticket,btn.dataset.decision);
+  }
   else if(btn.dataset.ticket)openTicket(Number(btn.dataset.ticket));
   else if(btn.dataset.where!==undefined){filter=+btn.dataset.where;drawList()}
   else if(btn.id==='resetSearch'){filter=0;$('query').value='';drawList();$('query').focus()}
@@ -382,12 +520,21 @@ $('guideBtn').onclick=$('readGuide').onclick=()=>{
     '<p>Décrivez le problème, indiquez quand il a commencé et qui est touché. Ne partagez jamais votre mot de passe.</p>'+
     '<h3>Choisir l’urgence</h3><ul>'+available.map(n=>'<li><b>'+levels[n]+'</b> — '+impact[n]+'</li>').join('')+'</ul>':
     '<h3>Consulter les demandes</h3><p>Vous pouvez rechercher vos tickets par titre, par numéro ou par application et les filtrer par statut.</p>')+
-    '<h3>Reprendre un échange</h3><p>Dans « Mes tickets », ouvrez le ticket concerné. Si la réponse est disponible, votre message et les pièces jointes seront visibles dans le suivi public du ticket.</p>';
+    '<h3>Reprendre un échange</h3><p>Dans « Mes tickets », ouvrez le ticket concerné. Si la réponse est disponible, votre message et les pièces jointes seront visibles dans le suivi public du ticket.</p>'+
+    '<h3>Vérifier une résolution</h3><p>Ouvrez le ticket résolu pour lire la solution. Si le problème est réglé, choisissez « Valider la résolution », notez la qualité et la vitesse, puis validez pour clôturer le ticket. Annuler laisse le ticket résolu.</p>'+
+    '<p>Si le problème persiste, choisissez « Mon problème persiste » et expliquez ce qui ne fonctionne toujours pas pour rouvrir le ticket.</p>';
   $('modalActions').innerHTML='<button class="primary close">Compris</button>';
   modal.showModal();modal.scrollTop=0;
 };
 window.addEventListener('pageshow',ev=>{if(ev.persisted)window.location.reload()});
 resetCategory();
-if(!canCreate)page('mine');else drawList();
+// A reminder may refer to a ticket outside the 200 most recent ones.
+function linkedTicket(hash){
+  const id=/^#ticket-([1-9]\d*)$/.exec(hash)?.[1];
+  return positive(id)?Number(id):0;
+}
+const linkedId=linkedTicket(location.hash);
+if(!canCreate||linkedId)page('mine');else drawList();
+if(linkedId)openTicket(linkedId);
 refresh();
 

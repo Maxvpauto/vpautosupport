@@ -3,8 +3,8 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Support IT | VPauto</title>
 <link rel="icon" href="@@ROOT@@/images/vpauto.png">
-<link rel="stylesheet" href="@@ROOT@@/css/portal.css?v=1.0.0">
-<link rel="stylesheet" href="@@ROOT@@/css/requests.css?v=1.0.0">
+<link rel="stylesheet" href="@@ROOT@@/css/portal.css?v=1.1.0">
+<link rel="stylesheet" href="@@ROOT@@/css/requests.css?v=1.1.0">
 </head>
 <body data-config="@@CONFIG@@">
 <a class="skip" href="#content">Aller au contenu</a>
@@ -81,6 +81,7 @@
   <p id="actionResult" role="status" hidden></p>
   <div id="conversation" tabindex="0">
    <p id="detailStatus" class="statusline" role="status" hidden></p><button class="secondary" type="button" id="retryDetail" hidden>Réessayer</button>
+   <div id="ticketActions" hidden></div>
    <h3 id="historyTitle">Échanges avec le support</h3><div id="messages"></div>
   </div>
   <form method="post" id="answer" novalidate autocomplete="off"><label for="reply">Votre réponse</label><div class="editor" id="dropReply">
@@ -91,8 +92,26 @@
   <p id="locked" hidden></p>
  </div>
 </dialog>
+<dialog id="decision" aria-labelledby="decisionTitle" aria-describedby="decisionTicket">
+ <form id="decisionForm" method="post" autocomplete="off" novalidate>
+  <div class="row"><h2 id="decisionTitle" tabindex="-1" autofocus></h2><button class="miniIcon close" type="button" aria-label="Annuler"><i data-i="x"></i></button></div>
+  <p id="decisionTicket" tabindex="0"></p>
+  <div id="proposedSolution" hidden><h3>Solution proposée</h3><p id="solutionText" tabindex="0"></p></div>
+  <p id="decisionHelp"></p>
+  <fieldset id="scores">
+   <legend class="sr">Deux notes obligatoires</legend>
+   <fieldset><legend>Qualité de la résolution</legend><div class="ratingRow"><div class="stars" id="qualityStars"></div><span id="qualityScore"></span></div></fieldset>
+   <fieldset><legend>Vitesse de résolution</legend><div class="ratingRow"><div class="stars" id="speedStars"></div><span id="speedScore"></span></div></fieldset>
+  </fieldset>
+  <label for="decisionComment" id="commentLabel"></label>
+  <div class="editor"><textarea id="decisionComment" rows="3" maxlength="2000" aria-describedby="commentLimit"></textarea></div>
+  <p id="commentLimit">2 000 caractères maximum</p>
+  <div id="decisionError" class="error" role="alert" tabindex="-1"></div>
+  <div class="decisionFoot"><button type="button" class="secondary close">Annuler</button><button type="submit" class="primary" id="decisionSubmit" disabled></button></div>
+ </form>
+</dialog>
 <dialog id="modal" aria-labelledby="modalHeading"><div class="row"><h2 id="modalHeading"></h2><button class="miniIcon close" aria-label="Fermer"><i data-i="x"></i></button></div><div id="modalContent"></div><div class="modalFoot" id="modalActions"></div></dialog>
 
 <noscript>Activez JavaScript dans votre navigateur pour accéder au portail.</noscript>
-<script type="module" src="@@ROOT@@/js/portal.js?v=1.0.0"></script>
+<script type="module" src="@@ROOT@@/js/portal.js?v=1.1.0"></script>
 </body></html>

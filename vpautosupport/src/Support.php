@@ -54,7 +54,7 @@ final class Support
             $ticket->fields = $row;
             $ticket->post_getFromDB();
             if ($ticket->can((int) $row['id'], \READ)) {
-                $visible[] = $row;
+                $visible[] = $row + ['_resolution' => Resolution::metadata($ticket)];
             }
         }
         return $this->summaries($visible);
@@ -64,7 +64,7 @@ final class Support
     {
         $uid = $this->userId();
         $ticket = $this->myTicket($id, $uid);
-        $detail = $this->summaries([$ticket->fields])[0];
+        $detail = $this->summaries([$ticket->fields])[0] + Resolution::metadata($ticket);
         $detail['canReply'] = $this->canReply($ticket, $uid);
         $first = $this->message($ticket, $ticket->fields, (int) $ticket->fields['users_id_recipient'], $uid);
 
@@ -232,6 +232,16 @@ final class Support
         }
     }
 
+    public function respond(int $id, string $action, array $input): array
+    {
+        $uid = $this->userId();
+        $this->myTicket($id, $uid);
+        return Resolution::respond($id, $action, $input,
+            fn() => $this->myTicket($id, $uid),
+            fn(string $text) => $this->html($text)
+        );
+    }
+
     private function userId(): int
     {
         $uid = (int) Session::getLoginUserID();
@@ -293,8 +303,72 @@ final class Support
         }
     }
 
+    /** Un seul chargement groupé, limité aux tickets visibles du demandeur. */
+    private function technicians(array $rows): array
+    {
+        global $DB;
+        $entities = array_column($rows, 'entities_id', 'id');
+        if (!$entities) {
+            return [];
+        }
+        $people = $DB->request([
+            'SELECT' => ['a.tickets_id', 'a.users_id', 'u.firstname', 'u.realname'],
+            'FROM' => 'glpi_tickets_users AS a',
+            'INNER JOIN' => ['glpi_users AS u' => ['ON' => ['u' => 'id', 'a' => 'users_id']]],
+            'WHERE' => ['a.type' => CommonITILActor::ASSIGN, 'a.tickets_id' => array_keys($entities),
+                'u.is_deleted' => 0, 'u.id' => ['>', 0]],
+            'ORDER' => ['a.tickets_id ASC', 'a.id ASC'],
+        ]);
+        $byTicket = $names = [];
+        foreach ($people as $person) {
+            $id = (int) $person['tickets_id'];
+            $uid = (int) $person['users_id'];
+            $entity = (int) $entities[$id];
+            if (!isset($names[$entity][$uid])) {
+                $alias = \User::getAnonymizedNameForUser($uid, $entity);
+                $full = trim((string) $person['firstname'] . ' ' . (string) $person['realname']);
+                $label = trim($alias ?? $full);
+                $names[$entity][$uid] = $label !== '' && !str_contains($label, '@') ? $label : 'Support IT';
+            }
+            $name = $names[$entity][$uid];
+            if (!in_array($name, $byTicket[$id] ?? [], true)) {
+                $byTicket[$id][] = $name;
+            }
+        }
+        return $byTicket;
+    }
+
+    /** Les équipes ne sont lues que pour les tickets sans technicien. */
+    private function teams(array $rows, array $technicians): array
+    {
+        global $DB;
+        $entities = array_diff_key(array_column($rows, 'entities_id', 'id'), $technicians);
+        if (!$entities) {
+            return [];
+        }
+        $groups = $DB->request([
+            'SELECT' => ['a.tickets_id', 'g.name'],
+            'FROM' => 'glpi_groups_tickets AS a',
+            'INNER JOIN' => ['glpi_groups AS g' => ['ON' => ['g' => 'id', 'a' => 'groups_id']]],
+            'WHERE' => ['a.type' => CommonITILActor::ASSIGN, 'a.tickets_id' => array_keys($entities),
+                'g.id' => ['>', 0]],
+            'ORDER' => ['a.tickets_id ASC', 'a.id ASC'],
+        ]);
+        $byTicket = [];
+        foreach ($groups as $group) {
+            $id = (int) $group['tickets_id'];
+            $name = trim(\Group::getAnonymizedName((int) $entities[$id]) ?? (string) $group['name']);
+            if ($name !== '' && !in_array($name, $byTicket[$id] ?? [], true)) {
+                $byTicket[$id][] = $name;
+            }
+        }
+        return $byTicket;
+    }
+
     private function summaries(array $rows): array
     {
+        $technicians = $this->technicians($rows);
+        $teams = $this->teams($rows, $technicians);
         $ids = array_values(array_unique(array_filter(array_column($rows, 'itilcategories_id'))));
         $categories = $ids ? (new ITILCategory())->find(['id' => $ids]) : [];
         $result = [];
@@ -313,13 +387,15 @@ final class Support
                 'id' => (int) $row['id'],
                 'subject' => (string) $row['name'],
                 'status' => (int) $row['status'],
+                'technicians' => $technicians[(int) $row['id']] ?? [],
+                'teams' => $teams[(int) $row['id']] ?? [],
                 'urgency' => (int) $row['urgency'],
                 'category' => $categoryId,
                 'categoryName' => $label,
                 'created' => (string) ($row['date'] ?? $row['date_creation'] ?? ''),
                 'modified' => (string) ($row['date_mod'] ?? $row['date'] ?? ''),
                 'entity' => $entity,
-            ];
+            ] + ($row['_resolution'] ?? []);
         }
         return $result;
     }

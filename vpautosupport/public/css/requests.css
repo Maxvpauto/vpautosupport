@@ -19,7 +19,8 @@
 .postHead time{flex-shrink:0}
 .post .file{color:#345c89;text-decoration:underline;text-underline-offset:2px;word-break:break-word}
 .post .file:focus-visible{outline-offset:1px}
-.smallname{display:block}
+.smallname{display:block;line-height:1.45}
+.smallname .assigned{color:#42596c;font-weight:550;overflow-wrap:anywhere}
 button:disabled,form[aria-busy=true]{cursor:wait}
 form[aria-busy=true] .primary{opacity:.7}
 #drawer .close:disabled{opacity:.4}
@@ -40,3 +41,67 @@ form[aria-busy=true] .primary{opacity:.7}
 }
 @media(max-width:380px){.native svg{display:none}.postHead{flex-wrap:wrap}}
 
+
+/* Résolution · actions disponibles dans la liste et dans le ticket */
+.solvedRow{border-bottom:1px solid #e7ecf0}
+.solvedRow .listItem{padding-bottom:12px;border-bottom:0}
+.resolutionActions,.decisionFoot,.ratingRow,.stars{display:flex;align-items:center}
+.resolutionActions{gap:8px;flex-wrap:wrap}
+.solvedRow .resolutionActions{padding:0 26px 18px 82px}
+.resolutionActions button{font-size:13px;min-height:39px;padding:8px 14px;gap:7px}
+#ticketActions{margin:0 0 20px}
+#ticketActions .secondary{background:white}
+#ticketActions .secondary:hover{background:#edf1f5}
+
+/* Les étoiles sont deux groupes de boutons radio, utilisables au clavier. */
+#decision{width:min(504px,94%);max-height:92vh;max-height:92dvh;border-radius:20px;overscroll-behavior:contain}
+#decisionForm{padding:24px 28px 26px}
+#decisionForm>.row{align-items:flex-start;gap:12px}
+#decisionTitle{line-height:1.24;margin-top:4px;text-wrap:balance;outline:none}
+#decisionTicket,#decisionHelp,#solutionText{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+#decisionTicket{margin:8px 0 16px;font-weight:600;color:var(--focus);max-height:13vh;overflow:auto}
+#proposedSolution{background:#f2f5f8;padding:13px 15px;border-radius:11px;margin-bottom:16px}
+#proposedSolution h3{font-size:13px;margin:0 0 5px}
+#solutionText{max-height:15vh;overflow:auto;white-space:pre-wrap}
+#solutionText:focus-visible,#decisionTicket:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+#decisionHelp{margin-bottom:16px;color:#475c6e}
+#scores{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:17px}
+#scores fieldset{border-bottom:1px solid var(--line);padding-bottom:11px}
+#scores legend{margin-bottom:1px}
+.ratingRow{gap:4px 12px;flex-wrap:wrap;justify-content:space-between}
+.ratingRow>span{font-size:13px;font-weight:600;color:var(--focus)}
+.stars{margin-left:-6px;color:#718091}
+.stars label{position:relative;display:grid;place-items:center;cursor:pointer;margin:0;width:44px;height:44px;border-radius:8px}
+.stars svg{width:30px;height:30px;stroke-width:1.45}
+.stars label:has(input:checked) svg,.stars label:has(~ label input:checked) svg{fill:var(--orange-bright);stroke:var(--focus)}
+.stars label:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:0}
+@media(hover:hover){
+ .stars:has(label:hover) label svg{fill:none;stroke:currentColor}
+ .stars:has(label:hover) label:has(~ label:hover) svg,.stars:has(label:hover) label:hover svg{fill:#ffb48e;stroke:var(--focus)}
+}
+#decisionComment{min-height:76px;max-height:27vh}
+#commentLimit{font-size:12px;line-height:1.5;color:var(--muted);margin:5px 0 0;text-align:right}
+#decisionError:empty{display:none}
+#decisionError:focus{outline:none}
+.decisionFoot{justify-content:flex-end;gap:10px;margin-top:17px;flex-wrap:wrap}
+#decisionSubmit:disabled{background:#edf1f5;color:#596978;box-shadow:none;cursor:not-allowed}
+#decisionForm[aria-busy=true] #decisionSubmit{cursor:wait}
+@media(max-width:965px){.solvedRow .resolutionActions{padding-left:75px}}
+@media(max-width:800px){.solvedRow{border-bottom:0}}
+@media(max-width:605px){
+ .solvedRow .resolutionActions{padding:0 14px 16px}
+ .resolutionActions button{flex:1 1 176px;min-height:44px}
+ #decisionForm{padding:16px 18px 19px}
+ #decisionTitle{font-size:20px}
+ #decisionComment{font-size:16px}
+ .decisionFoot button{padding-inline:13px;flex:1 1 auto}
+}
+@media(max-width:418px){
+ .ratingRow{display:block}
+ .ratingRow>span{display:block;min-height:18px}
+ .decisionFoot{flex-direction:column-reverse}
+ .decisionFoot button{width:100%}
+}
+@media(forced-colors:active){
+ .stars label:has(input:checked) svg,.stars label:has(~ label input:checked) svg{fill:Highlight;stroke:CanvasText;forced-color-adjust:none}
+}

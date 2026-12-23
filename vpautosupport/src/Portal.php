@@ -108,10 +108,18 @@ final class Portal
             $allowed = match ($action) {
                 'create' => ['category', 'detail', 'extra', 'subject', 'description', 'urgency'],
                 'reply' => ['id', 'text'],
+                'approve' => ['id', 'revision', 'solutionId', 'quality', 'speed', 'comment'],
+                'refuse' => ['id', 'revision', 'solutionId', 'comment'],
                 default => throw new SubmissionError('Action inconnue.'),
             };
             if (array_diff(array_keys($_POST), $allowed, ['action', '_glpi_csrf_token'])) {
                 throw new SubmissionError('Champs inattendus. Rechargez le formulaire.');
+            }
+            if (in_array($action, ['approve', 'refuse'], true)) {
+                if ($_FILES) {
+                    throw new SubmissionError('Aucune pièce jointe attendue.');
+                }
+                return self::send($support->respond(self::id($_POST), $action, $_POST));
             }
             $followup = null;
             if ($action === 'create') {
