@@ -57,6 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           node tests/portal.mjs
+          node tests/browser.mjs
           php tests/glpi.php "$RUNNER_TEMP/glpi" || {
             for f in "$RUNNER_TEMP/glpi/files/_log/"{php-errors,sql-errors}.log; do
               if [ -f "$f" ]; then tail -n 36 "$f"; fi
